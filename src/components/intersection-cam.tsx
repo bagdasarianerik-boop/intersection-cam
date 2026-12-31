@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Octagon } from "lucide-react";
-import { drawScene } from "@/sim/draw";
-import { createEngine, type Arrows, type Engine, type Heads, type Wants } from "@/sim/engine";
+import { RoadIntersection } from "@/components/road-intersection";
+import { createEngine, type Arrows, type Engine, type Heads, type Snapshot, type Wants } from "@/sim/engine";
 import type { Density, Dir, Lamp, Phase } from "@/sim/types";
 
 const PHASES: { id: Phase; label: string; hint: string; icon: typeof ArrowUpDown }[] = [
@@ -37,19 +37,16 @@ function statusLine(phase: Phase | "custom", heads: Heads): string {
 }
 
 export function IntersectionCam() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
+  const snapRef = useRef<Snapshot | null>(null);
   const [density, setDensity] = useState<Density>("steady");
   const [phase, setPhaseState] = useState<Phase | "custom">("ns");
   const [heads, setHeads] = useState<Heads>(INITIAL_HEADS);
   const [wanted, setWanted] = useState<Wants>(INITIAL_WANTS);
   const [arrows, setArrows] = useState<Arrows>(INITIAL_ARROWS);
   const flashDelay = useRef<Partial<Record<Dir, string>>>({});
-  const [count, setCount] = useState(0);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
     const engine = createEngine();
     engineRef.current = engine;
     let frame = 0;
@@ -61,19 +58,7 @@ export function IntersectionCam() {
       last = now;
       engine.tick(dt);
       const snap = engine.snapshot();
-      const parent = canvas.parentElement;
-      if (parent) {
-        const rect = parent.getBoundingClientRect();
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
-        const w = Math.max(2, Math.floor(rect.width * dpr));
-        const h = Math.max(2, Math.floor(rect.height * dpr));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        const ctx = canvas.getContext("2d");
-        if (ctx) drawScene(ctx, w, h, snap);
-      }
+      snapRef.current = snap;
       const key = `${snap.phase}:${snap.count}:${HEADS.map((h) => snap.heads[h.dir] + snap.wanted[h.dir] + snap.arrows[h.dir]).join("")}`;
       if (key !== prev) {
         prev = key;
@@ -81,7 +66,6 @@ export function IntersectionCam() {
         setHeads(snap.heads);
         setWanted(snap.wanted);
         setArrows(snap.arrows);
-        setCount(snap.count);
       }
       frame = requestAnimationFrame(loop);
     };
@@ -122,9 +106,9 @@ export function IntersectionCam() {
     <main className="flex h-dvh min-h-0 flex-col bg-bg text-fg lg:flex-row">
       <section className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
         <div className="relative min-h-[52dvh] flex-1 overflow-hidden rounded-lg border border-line bg-bg lg:min-h-0">
-          <canvas ref={canvasRef} className="block h-full w-full" aria-label="Overhead traffic camera of the intersection" />
+          <RoadIntersection snapRef={snapRef} />
         </div>
-        <p className="mt-2 font-mono text-xs tracking-wide text-muted">OVERHEAD · DAYLIGHT · MANUAL SIGNAL</p>
+        <p className="mt-2 font-mono text-xs tracking-wide text-muted">3D INTERSECTION · DRAG TO LOOK</p>
       </section>
 
       <aside className="max-h-[42dvh] shrink-0 overflow-y-auto border-t border-line bg-surface lg:h-dvh lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l">
@@ -238,7 +222,7 @@ export function IntersectionCam() {
                 );
               })}
             </div>
-            <p className="text-sm text-muted">{count} vehicles in the scene</p>
+            <p className="text-sm text-muted">Vehicle models come next. The lights are live.</p>
           </section>
         </div>
       </aside>
