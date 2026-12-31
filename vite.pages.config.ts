@@ -4,7 +4,7 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  base: "/intersection-cam/",
+  base: "./",
   plugins: [viteReact(), tailwindcss()],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   build: {
